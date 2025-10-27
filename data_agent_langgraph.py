@@ -76,7 +76,7 @@ class BigQueryRunner:
         self.client = bigquery.Client(project=project) if project else bigquery.Client()
 
     def run_sql(self, sql: str, max_rows: int = 100):
-        print(f"\n🔍 Executing SQL:\n{sql}\n")
+        print(f"\n Executing SQL:\n{sql}\n")
         job = self.client.query(sql)
         return job.result(max_results=max_rows).to_dataframe()
 
@@ -137,6 +137,7 @@ class State(TypedDict, total=False):
     user_request: str
     generated_sql: str
     df_json: list
+    insights: str
 
 
 bq_runner = BigQueryRunner(project=BQ_PROJECT)
@@ -154,32 +155,76 @@ def execute_sql(state: State) -> dict:
         return {"df_json": df.to_dict(orient="records")}
     except Exception as e:
         return {"df_json": [{"error": str(e)}]}
+    
+def generate_insights(state: State) -> dict:
+    if not GEMINI_API_KEY:
+        raise ValueError("Please set GEMINI_API_KEY in your environment.")
+
+    df = pd.DataFrame(state.get("df_json", []))
+    if df.empty or "error" in df.columns:
+        return {"insights": "No insights due to empty result or SQL error."}
+
+    limited_data = df.head(50).to_json(orient="records")
+
+    prompt = f"""
+    You are a senior business data analyst.
+    The following data is query output from a retail e-commerce dataset.
+
+    Return 3-5 short, actionable insights.
+    Focus on customer behavior, product trends, or revenue drivers.
+    Keep it sharp. No fluff. No repeating the data. Avoid SQL talk.
+
+    Data Preview (JSON):
+    {limited_data}
+    """
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={GEMINI_API_KEY}"
+    headers = {"Content-Type": "application/json"}
+    body = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0.2},
+    }
+
+    resp = requests.post(url, headers=headers, json=body, timeout=100)
+    data = resp.json()
+
+    try:
+        insights = data["candidates"][0]["content"]["parts"][0]["text"]
+        return {"insights": insights.strip()}
+    except Exception as e:
+        return {"insights": f"LLM insight error: {data}"}
 
 
 builder = StateGraph(State, input_schema=State, output_schema=State)
 builder.add_node("nl_to_sql", nl_to_sql)
 builder.add_node("execute_sql", execute_sql)
+builder.add_node("generate_insights", generate_insights)
 builder.add_edge(START, "nl_to_sql")
 builder.add_edge("nl_to_sql", "execute_sql")
-builder.add_edge("execute_sql", END)
+builder.add_edge("execute_sql", "generate_insights")
+builder.add_edge("generate_insights", END)
 graph = builder.compile()
 
 
 def run_agent():
-    print(">>>> E-commerce Data Agent (LangGraph + BigQuery) <<<")
+    print(">>>>>>> E-commerce Data Agent (LangGraph + BigQuery)")
     question = input("\nAsk your question: ").strip()
     state = {"user_request": question}
     result = graph.invoke(state)
 
-    print("\n🧩 SQL Generated:\n", result["generated_sql"])
+    print("\n SQL Generated:\n", result["generated_sql"])
     df = pd.DataFrame(result["df_json"])
     if "error" in df.columns:
-        print("\n⚠️ Error:", df["error"].iloc[0])
+        print("\n Error:", df["error"].iloc[0])
     elif not df.empty:
-        print("\n📊 Result preview:")
+        print("\n Result preview:")
         print(df.head(10).to_markdown(index=False))
     else:
         print("No rows returned.")
+
+    if "insights" in result:
+        print("\n💡 Insights:")
+        print(result["insights"])
 
 
 if __name__ == "__main__":
