@@ -81,20 +81,6 @@ class BigQueryRunner:
 if __name__ == "__main__":
     # Example usage
     bq_runner = BigQueryRunner()
-    sample_query = (
-        "SELECT * FROM `bigquery-public-data.thelook_ecommerce.orders` LIMIT 10"
-    )
+    sample_query = "SELECT distinct country FROM `bigquery-public-data.thelook_ecommerce.users`"
     df_results = bq_runner.execute_query(sample_query)
-    print(f"Query results: {df_results}")
-
-    orders_schema = bq_runner.get_table_schema("orders")
-    print(f"Orders table schema: {orders_schema}")
-
-    order_items_schema = bq_runner.get_table_schema("order_items")
-    print(f"Order Items table schema: {order_items_schema}")
-
-    products_schema = bq_runner.get_table_schema("products")
-    print(f"Products table schema: {products_schema}")
-
-    users_schema = bq_runner.get_table_schema("users")
-    print(f"Users table schema: {users_schema}")
+    print(f"Query results for users.country: {df_results}")

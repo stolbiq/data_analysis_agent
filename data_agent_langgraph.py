@@ -57,7 +57,7 @@ SCHEMAS = {
     "orders": [
         "order_id INTEGER",
         "user_id INTEGER",
-        "status STRING (allowed values: 'Complete', 'Processing', 'Shipped', 'Cancelled', 'Returned')",,
+        "status STRING (allowed values: 'Complete', 'Processing', 'Shipped', 'Cancelled', 'Returned')",
         "gender STRING (allowed values: 'F','M')",
         "created_at TIMESTAMP",
         "returned_at TIMESTAMP",
@@ -100,7 +100,7 @@ SCHEMAS = {
         "street_address STRING",
         "postal_code STRING",
         "city STRING",
-        "country STRING",
+        "country STRING (allowed values: 'Brasil','Japan','United States','Colombia','Spain','China','Australia','France','Germany','Belgium','South Korea','Poland','United Kingdom','Deutschland','España')",
         "latitude FLOAT",
         "longitude FLOAT",
         "traffic_source STRING",
